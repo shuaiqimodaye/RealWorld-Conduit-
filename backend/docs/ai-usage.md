@@ -319,3 +319,137 @@ public SingleArticleResponse createArticle(String title, String description, Str
 **解决方案：** 明确列出每个公开路径，而非使用通配符。
 
 **教训：** Security 配置应遵循最小权限原则，精确列出公开路径而非使用通配符。
+
+---
+
+## 功能 9：AI Code Review 发现并修复隐藏缺陷
+
+### 任务描述
+在项目基础功能完成后，使用 AI 进行全量代码审查，发现前端-后端契约不一致、安全漏洞、逻辑错误等问题。
+
+### 审查结果
+
+| 严重程度 | 数量 | 关键问题 |
+|----------|------|----------|
+| Critical | 2 | Auth响应未包装、Comment类型未导入 |
+| Security | 3 | 存储型XSS(v-html+marked)、Feed端点未保护、CORS未配置 |
+| High | 3 | Forbidden/Unauthorized混淆、分页除零、头像优先级错误 |
+
+### Prompt 示例
+
+**初始 Prompt:**
+```
+Review the RealWorld project at [path] for code quality issues, bugs, 
+incomplete features, and areas for improvement. Check backend (Spring Boot Java) 
+and frontend (Vue 3 + TypeScript). Be very thorough.
+```
+
+**审查结果处理:**
+- AI 报告了 20+ 个问题，手动确认后修复了前 8 个优先级最高的问题
+- 部分问题（如 CORS 配置、重复代码、非确定性测试）标记为后续迭代
+
+### AI 输出处理
+- 不直接使用 AI 生成的代码修改，而是根据 AI 问题报告手动编码修复
+- 每个修复都经过编译验证（mvn compile + vite build）
+- 修复后通过 mvn test 确保回归测试通过
+
+---
+
+## 功能 10：DOMPurify XSS 防御集成
+
+### 任务描述
+前端 Article.vue 使用 `marked` 将 Markdown 渲染为 HTML 并通过 `v-html` 输出，存在存储型 XSS 风险。
+
+### Prompt 示例
+```
+Article.vue中使用marked将markdown转为HTML并通过v-html渲染,
+如何防止XSS攻击?
+```
+
+### AI 输出处理
+- AI 建议使用 DOMPurify 库
+- 安装 `dompurify` + `@types/dompurify`
+- 在 renderedBody computed 中添加 `DOMPurify.sanitize()`
+- 验证前端构建成功
+
+---
+
+## 新增失败案例
+
+### 失败案例 5：Auth 响应未按 RealWorld 规范包装
+
+**场景：** AuthController 直接返回 `UserResponse` 对象，前端期望 `{ user: User }`。
+
+**问题描述：**
+```java
+// 后端返回（错误）
+{ "email": "...", "token": "...", "username": "..." }
+
+// 前端期望
+{ "user": { "email": "...", "token": "...", "username": "..." } }
+```
+
+- 前端所有 auth 相关请求都通过 `request<{ user: User }>()` 解包
+- 后端直接返回扁平对象导致 `result.user` 为 `undefined`
+- 整个用户认证流程完全不可用
+
+**影响：** 注册、登录、用户信息获取全部功能不可用。
+
+**解决方案：** 将所有 AuthController 方法的返回值包装为 `Map.of("user", response)`。
+
+**教训：** 前后端分离开发中，API 契约一致性是最基本的要求。应始终先确认前后端约定的 JSON 格式。
+
+---
+
+### 失败案例 6：Feed 端点安全配置遗漏
+
+**场景：** `/api/articles/feed` 端点被 `GET /api/articles/**` 通配规则覆盖，无需认证即可访问。
+
+**问题描述：**
+```java
+// SecurityConfig（错误）
+.requestMatchers(HttpMethod.GET, "/api/articles/**").permitAll()
+
+// 实际路由
+GET /api/articles/feed  ← 被上述规则匹配，无需 Token
+```
+
+- Feed 是"关注用户的文章流"，必须登录后才能查看
+- 通配符 `**` 匹配了所有以 `/api/articles/` 开头的路由
+
+**影响：** 敏感的用户关注信息和个性化内容暴露给未认证用户。
+
+**解决方案：** 将 feed 的认证规则放在通配规则之前：
+```java
+.requestMatchers("/api/articles/feed").authenticated()
+.requestMatchers(HttpMethod.GET, "/api/articles/**").permitAll()
+```
+
+**教训：** Spring Security 的规则是有序的，特定路径匹配必须放在通配之前。
+
+---
+
+### 失败案例 7：Vue computed 与 store 属性值恒等导致 watch 死代码
+
+**场景：** Home.vue 中 watch 监听 `currentPage` computed，但 `currentPage` 返回 `articlesStore.currentPage`。
+
+**问题描述：**
+```ts
+const currentPage = computed(() => articlesStore.currentPage)
+
+watch([feedType, activeTag, currentPage], () => {
+  if (currentPage.value === articlesStore.currentPage) return  // 恒为 true!
+  router.push(...)
+  loadArticles()
+})
+```
+
+- `currentPage.value` 和 `articlesStore.currentPage` 是同一个值
+- 条件 `currentPage.value === articlesStore.currentPage` 永远为 true
+- watch 内的路由跳转和数据加载代码永不执行
+
+**影响：** 切换标签分类、文章类型时不会更新 URL 查询参数。
+
+**解决方案：** 移除 dead condition，改为监听到 feedType/activeTag 变化时自动重置到第1页。
+
+**教训：** computed 属性的缓存机制可能导致与源头值"恒等"的问题，在 watch 中使用 computed 时需要特别注意。
