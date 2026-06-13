@@ -132,8 +132,7 @@ function switchTab(newTab: 'my' | 'favorites') {
 }
 
 const currentUserImage = computed(() => {
-  // 优先使用 authStore 中的最新用户数据
-  return authStore.user?.image || profile.value?.image || '/default-avatar.svg'
+  return profile.value?.image || authStore.user?.image || '/default-avatar.svg'
 })
 
 function handleArticleUpdate(updatedArticle: Article) {

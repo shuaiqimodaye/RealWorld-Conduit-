@@ -123,10 +123,10 @@ onMounted(async () => {
 })
 
 watch(
-  [feedType, activeTag, currentPage],
+  [feedType, activeTag],
   () => {
-    if (currentPage.value === articlesStore.currentPage) return
-    router.push({ query: { page: currentPage.value.toString() } })
+    articlesStore.setPage(1)
+    router.push({ query: { page: '1' } })
     loadArticles()
   },
   { immediate: false }

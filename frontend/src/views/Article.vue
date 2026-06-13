@@ -2,10 +2,11 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { marked } from 'marked'
+import DOMPurify from 'dompurify'
 import { api } from '@/api'
 import { useAuthStore } from '@/stores/auth'
 import { useCommentsStore } from '@/stores/comments'
-import type { Article } from '@/api'
+import type { Article, Comment } from '@/api'
 
 const route = useRoute()
 const router = useRouter()
@@ -40,7 +41,8 @@ function getAuthorImage(image: string | undefined): string {
 
 const renderedBody = computed(() => {
   if (!article.value?.body) return ''
-  return marked(article.value.body)
+  const rawHtml = marked(article.value.body) as string
+  return DOMPurify.sanitize(rawHtml)
 })
 
 async function loadArticle() {
