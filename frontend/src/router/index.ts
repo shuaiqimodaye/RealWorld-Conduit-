@@ -26,11 +26,7 @@ router.beforeEach(async (to) => {
   const { useAuthStore } = await import('@/stores/auth')
   const authStore = useAuthStore()
 
-  if (to.name === 'login' || to.name === 'register') {
-    return true
-  }
-
-  if (!authStore.isAuthenticated) {
+  if (to.meta.requiresAuth && !authStore.isAuthenticated) {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
 

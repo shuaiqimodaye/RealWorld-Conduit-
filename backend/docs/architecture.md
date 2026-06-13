@@ -154,7 +154,7 @@ User (1) ──< user ──> Favorite (N) ──< article ──> Article (1)
 - **复合唯一约束**：Follow (follower_id, followed_id)、Favorite (user_id, article_id)、ArticleTag (article_id, tag_id)
 - **唯一约束**：User(email), User(username), Article(slug), Tag(name)
 
-## 七、API 端点 (20 个)
+## 七、API 端点 (19 个)
 
 | 模块 | 方法 | 端点 | 认证 |
 |------|------|------|------|
