@@ -30,6 +30,15 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
     }
 
+    @ExceptionHandler(ForbiddenException.class)
+    public ResponseEntity<Map<String, Map<String, String>>> handleForbidden(ForbiddenException ex) {
+        Map<String, Map<String, String>> response = new HashMap<>();
+        Map<String, String> errors = new HashMap<>();
+        errors.put("body", ex.getMessage());
+        response.put("errors", errors);
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
+    }
+
     @ExceptionHandler(NotFoundException.class)
     public ResponseEntity<Map<String, Map<String, String>>> handleNotFound(NotFoundException ex) {
         Map<String, Map<String, String>> response = new HashMap<>();

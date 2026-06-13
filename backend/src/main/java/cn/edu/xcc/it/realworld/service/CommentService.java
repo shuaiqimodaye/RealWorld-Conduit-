@@ -6,8 +6,8 @@ import cn.edu.xcc.it.realworld.dto.MultipleCommentsResponse;
 import cn.edu.xcc.it.realworld.entity.Article;
 import cn.edu.xcc.it.realworld.entity.Comment;
 import cn.edu.xcc.it.realworld.entity.User;
+import cn.edu.xcc.it.realworld.exception.ForbiddenException;
 import cn.edu.xcc.it.realworld.exception.NotFoundException;
-import cn.edu.xcc.it.realworld.exception.UnauthorizedException;
 import cn.edu.xcc.it.realworld.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -69,7 +69,7 @@ public class CommentService {
 
         if (!comment.getAuthor().getId().equals(currentUser.getId()) &&
             !article.getAuthor().getId().equals(currentUser.getId())) {
-            throw new UnauthorizedException("you can only delete your own comments");
+            throw new ForbiddenException("you can only delete your own comments");
         }
 
         commentRepository.delete(comment);

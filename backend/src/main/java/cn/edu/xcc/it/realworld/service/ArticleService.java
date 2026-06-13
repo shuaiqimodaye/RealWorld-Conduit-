@@ -4,8 +4,8 @@ import cn.edu.xcc.it.realworld.dto.ProfileResponse;
 import cn.edu.xcc.it.realworld.dto.SingleArticleResponse;
 import cn.edu.xcc.it.realworld.dto.MultipleArticlesResponse;
 import cn.edu.xcc.it.realworld.entity.*;
+import cn.edu.xcc.it.realworld.exception.ForbiddenException;
 import cn.edu.xcc.it.realworld.exception.NotFoundException;
-import cn.edu.xcc.it.realworld.exception.UnauthorizedException;
 import cn.edu.xcc.it.realworld.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -69,6 +69,9 @@ public class ArticleService {
 
     public MultipleArticlesResponse listArticles(String tag, String author, String favoritedBy,
                                                   int limit, int offset, User currentUser) {
+        if (limit <= 0) limit = 20;
+        if (offset < 0) offset = 0;
+
         List<Article> articles;
         long total;
 
@@ -118,7 +121,7 @@ public class ArticleService {
                 .orElseThrow(() -> new NotFoundException("article", "not found"));
 
         if (!article.getAuthor().getId().equals(currentUser.getId())) {
-            throw new UnauthorizedException("only the author can edit this article");
+            throw new ForbiddenException("only the author can edit this article");
         }
 
         if (title != null) {
@@ -152,13 +155,16 @@ public class ArticleService {
                 .orElseThrow(() -> new NotFoundException("article", "not found"));
 
         if (!article.getAuthor().getId().equals(currentUser.getId())) {
-            throw new UnauthorizedException("only the author can delete this article");
+            throw new ForbiddenException("only the author can delete this article");
         }
 
         articleRepository.delete(article);
     }
 
     public MultipleArticlesResponse feedArticles(int limit, int offset, User currentUser) {
+        if (limit <= 0) limit = 20;
+        if (offset < 0) offset = 0;
+
         var pageable = PageRequest.of(offset / limit, limit,
                 Sort.by(Sort.Direction.DESC, "createdAt"));
 
